@@ -79,7 +79,7 @@ def plan(prepared: list[Prepared], cfg: Config, seed: int, total: float | None =
     notes: list[str] = []
 
     full = sorted([i for i in infos if i.kind == "full"], key=lambda i: -i.hero_score)
-    details = [i for i in infos if i.kind == "detail"]
+    details = sorted([i for i in infos if i.kind == "detail"], key=lambda i: -i.detail_score)
     if not full:  # require_full_view disabled and no full shot: best photo becomes hero
         full = [max(infos, key=lambda i: i.sharpness)]
         details = [i for i in details if i is not full[0]]

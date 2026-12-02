@@ -37,11 +37,13 @@ def normalize_photo(rgb: np.ndarray, mask: np.ndarray | None, ref_lum: float | N
         bg_w = fg_w = np.ones(rgb.shape[:2], bool)
 
     wb = float(n.get("white_balance", 0))
-    if wb > 0 and bg_w.mean() > 0.05:
+    if wb > 0 and mask is not None and bg_w.mean() > 0.05:
         ref = lin[bg_w]
-        # only trust near-neutral, mid/high backgrounds (walls, sweeps, tables)
+        # Only trust a near-neutral, mid/high background (wall, sweep, table).
+        # A coloured "background" is usually the product's own material
+        # (close-ups) and must never be neutralised.
         mean = ref.mean(axis=0) + 1e-6
-        if mean.mean() > 0.05 and (mean.max() / mean.min()) < 1.6:
+        if mean.mean() > 0.05 and (mean.max() - mean.min()) / mean.max() < 0.20:
             gains = mean.mean() / mean
             gains = 1 + (gains - 1) * wb
             lin = lin * gains

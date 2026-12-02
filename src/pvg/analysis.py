@@ -53,6 +53,8 @@ class PhotoInfo:
     symmetry: float = 0.0
     detail_density: float = 0.0
     hero_score: float = 0.0
+    detail_score: float = 0.0            # ranking among close-up photos
+    focus_score: float = 0.0             # strength of the most interesting feature
     regions: list = field(default_factory=list)
     focus: tuple = (0.5, 0.5)            # salient point (fractions) for full-bleed framing
     product_lum: float = 0.0
@@ -259,6 +261,7 @@ def analyse_photo(path: Path, cfg: Config) -> tuple[PhotoInfo, Image.Image, np.n
         regs = _find_regions(small, np.ones_like(lum), min(sh, sw) * 0.75, max_n=1)
         if regs:
             info.focus = (regs[0][0] / sw, regs[0][1] / sh)
+            info.focus_score = round(regs[0][3], 4)
 
     # detail density (texture/feature richness) on the product
     gy, gx = np.gradient(lum)
@@ -271,7 +274,21 @@ def analyse_photo(path: Path, cfg: Config) -> tuple[PhotoInfo, Image.Image, np.n
     return info, img, mask
 
 
+def _detail_scores(infos: list[PhotoInfo]) -> None:
+    """Rank close-up photos: sharp, feature-rich, with one strong focal feature."""
+    det = [i for i in infos if i.usable and i.kind == "detail"]
+    if not det:
+        return
+    smax = max(i.sharpness for i in det) or 1
+    dmax = max(i.detail_density for i in det) or 1
+    fmax = max(i.focus_score for i in det) or 1
+    for i in det:
+        i.detail_score = round(0.35 * min(1, i.sharpness / smax) + 0.35 * (i.detail_density / dmax)
+                               + 0.30 * (i.focus_score / fmax), 4)
+
+
 def _hero_scores(infos: list[PhotoInfo]) -> None:
+    _detail_scores(infos)
     full = [i for i in infos if i.usable and i.kind == "full"]
     if not full:
         return
@@ -322,6 +339,24 @@ def analyse_folder(folder: Path, cfg: Config) -> tuple[list[PhotoInfo], list[Pre
         else:
             kept.append(i)
 
+    # A "full view" whose product is far smaller than in the other full views
+    # is really a close-up of one part (a button, buckle or label isolated
+    # against the product's own material). Treat it as a detail, framed on
+    # that part.
+    fulls = [i for i in kept if i.kind == "full"]
+    if len(fulls) >= 3:
+        for i in fulls:
+            others = sorted(o.coverage for o in fulls if o is not i)
+            ref = others[len(others) // 2]
+            if ref > 0 and i.coverage < 0.25 * ref:
+                x0, y0, x1, y1 = i.bbox
+                i.kind = "detail"
+                i.regions = []
+                i.focus = (((x0 + x1) / 2) / i.width, ((y0 + y1) / 2) / i.height)
+                i.focus_score = max(i.focus_score, 1.0)
+                LOG.info("  %s reclassified as detail (isolated part is %.0f%% of a typical full view)",
+                         i.name, 100 * i.coverage / ref)
+
     if kept and not any(i.mask_ok for i in kept):
         # No reliable product isolation at all (busy backgrounds, segmentation
         # disabled): fall back to full-bleed "photo mode" and classify views
@@ -352,7 +387,10 @@ def analyse_folder(folder: Path, cfg: Config) -> tuple[list[PhotoInfo], list[Pre
     for i in usable:
         img, mask = raw[i.name]
         rgb = np.asarray(img, np.float32) / 255.0
-        rgb = look.normalize_photo(rgb, mask, ref_lum, tl)
+        # A small matte (just a button/label) is not "product vs background":
+        # the whole frame is product, so measure it as a whole.
+        norm_mask = mask if (mask is not None and i.coverage >= 0.2) else None
+        rgb = look.normalize_photo(rgb, norm_mask, ref_lum, tl)
         rgb = look.grade(rgb, tl)
         alpha = None
         if mask is not None and i.mask_ok:

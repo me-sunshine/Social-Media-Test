@@ -60,6 +60,31 @@ def _to_img(a: np.ndarray) -> Image.Image:
     return Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8))
 
 
+def _border_connected(m: np.ndarray, thr: float = 0.35) -> np.ndarray:
+    """Keep only the parts of a soft mask connected to the frame edge.
+
+    Bright surroundings (walls, floors) reach the edge of the photo; bright
+    product features (labels, zip teeth, metal) are enclosed by the product.
+    """
+    from PIL import ImageDraw
+    h, w = m.shape
+    s = 256 / max(h, w)
+    sw, sh = max(2, int(w * s)), max(2, int(h * s))
+    small = Image.fromarray(((m > thr) * 255).astype(np.uint8)).resize((sw, sh), Image.NEAREST)
+    small = small.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+    a = np.asarray(small)
+    seeds = [(x, 0) for x in range(sw)] + [(x, sh - 1) for x in range(sw)] + \
+            [(0, y) for y in range(sh)] + [(sw - 1, y) for y in range(sh)]
+    img = small.copy()
+    for x, y in seeds:
+        if a[y, x] == 255 and img.getpixel((x, y)) == 255:
+            ImageDraw.floodfill(img, (x, y), 128)
+    keep = (np.asarray(img) == 128).astype(np.uint8) * 255
+    keep_full = np.asarray(Image.fromarray(keep).resize((w, h), Image.BILINEAR)
+                           .filter(ImageFilter.MaxFilter(5)), np.float32) / 255.0
+    return m * keep_full
+
+
 def build_plate(prep: Prepared, shot: Shot, look_cfg: dict, backdrop_mode: str = "dark") -> Plate:
     """Pre-scale the source so per-frame resampling stays close to 1:1 (no aliasing)."""
     zmax = max(shot.move["zoom"])
@@ -75,10 +100,20 @@ def build_plate(prep: Prepared, shot: Shot, look_cfg: dict, backdrop_mode: str =
         if shot.role == "detail" and relight > 0 and backdrop_mode == "dark":
             # Relight close-ups to match the dark studio: surroundings (outside
             # the product matte) and bright neutral walls fall off into shadow.
-            lum = look.luminance(rgb)
-            sat = rgb.max(axis=2) - rgb.min(axis=2)
-            wall = np.clip((lum - 0.55) / 0.25, 0, 1) * np.clip((0.14 - sat) / 0.08, 0, 1)
-            bgness = wall if alpha is None else np.maximum(1 - alpha, wall * 0.85)
+            # detect surfaces on a smoothed copy so textured floors/walls (wood
+            # grain, plaster) are keyed as one even region, not in patches
+            sm = np.asarray(_to_img(rgb).resize((max(2, w // 8), max(2, h // 8)), Image.BOX)
+                            .filter(ImageFilter.GaussianBlur(2)).resize((w, h), Image.BILINEAR),
+                            np.float32) / 255.0
+            lum = look.luminance(sm)
+            sat = sm.max(axis=2) - sm.min(axis=2)
+            wall = np.clip((lum - 0.50) / 0.20, 0, 1) * np.clip((0.15 - sat) / 0.08, 0, 1)
+            wall = _border_connected(wall)
+            # Only trust the matte as "product vs surroundings" when it covers a
+            # substantial area; a tiny matte (just a button or label) means the
+            # rest of the frame is product material and must not be darkened.
+            use_matte = alpha is not None and prep.info.coverage >= 0.2
+            bgness = np.maximum(1 - alpha, wall * 0.85) if use_matte else wall
             # grow the shadow region slightly *into* the product edge before
             # softening, so no bright rim (glow halo) survives around it
             k = int(max(w, h) * 0.006) | 1

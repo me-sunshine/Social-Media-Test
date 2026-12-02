@@ -38,6 +38,18 @@ Front views win naturally: they are symmetric and feature-rich.
 covers more than 62 % of the frame, or can't be isolated reliably. Thin supports (stands,
 poles) are excluded from the product's bounding box by ignoring narrow rows of the matte.
 
+A full view whose product is under 25 % of the size of the folder's other full views is
+reclassified as a detail (a lone button, buckle or label isolated against the product's own
+material), framed on that part. Close-up photos are ranked by sharpness, detail density and
+the strength of their focal feature, so the best ones fill the template's detail slots.
+
+**Close-ups and colour.** White balance is only taken from a near-neutral background; a
+coloured "background" in a close-up is the product itself and is never neutralised. When
+the matte is small, exposure is measured on the whole frame. In the dark studio, close-ups are
+relit by darkening only bright, neutral surfaces connected to the frame edge (walls, floors),
+detected on a smoothed copy so textures key evenly. Enclosed bright features (labels, zip
+teeth, metal) are untouched.
+
 **Detail regions.** Energy is gradient magnitude plus colour distance from the product's
 median colour, box-filtered with a window of about 24 % of product height. A window is
 valid if it lies on the product (≥85 % matte) and is mostly product material (≥40 %).
