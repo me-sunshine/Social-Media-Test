@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "product-video-generator"
+version = "1.0.0"
+description = "Automated premium product-video studio: photos in, cinematic 9:16 videos out."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26",
+  "Pillow>=10.0",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# Product isolation (recommended): local ONNX models, no API costs.
+segmentation = ["rembg>=2.0.50", "onnxruntime>=1.17"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+pvg = "pvg.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

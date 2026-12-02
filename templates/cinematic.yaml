@@ -1,0 +1,103 @@
+# =============================================================================
+#  Creative template: "Cinematic Minimal"
+# =============================================================================
+#  The design system every video follows. The planner adapts it to the photos
+#  available (how many angles, which details) but never changes the rules.
+#  Times are in seconds; sizes are fractions of the frame unless noted.
+# =============================================================================
+name: Cinematic Minimal
+description: >
+  Dark seamless studio, slow deliberate camera, soft dissolves, light-sweep
+  reveals, restrained film grade. Product is always the hero.
+
+# --- Video structure ---------------------------------------------------------
+structure:
+  opening:                     # 0 - ~5 s : reveal from darkness
+    duration: 5.0
+  closing:                     # last ~6 s : hero shot, clean ending
+    duration: 6.0
+  main:                        # everything in between : angles + details
+    wide_weight: 1.25          # relative screen time of a full-product angle
+    close_weight: 1.0          # relative screen time of a detail
+    min_shot: 2.4              # never cut faster than this
+    max_shot: 4.5              # never linger longer than this
+    max_details_per_photo: 1
+    max_details_total: 4
+
+# --- Transitions ---------------------------------------------------------------
+transitions:
+  fade_in: 1.4                 # from black at the very start
+  fade_out: 1.6                # to black at the very end
+  wide_to_close: {type: soft_focus, duration: 1.0, blur: 18}
+  close_to_wide: {type: dissolve, duration: 0.9}
+  same_kind:     {type: dissolve, duration: 0.9}
+  into_main:     {type: dissolve, duration: 1.1}
+  into_closing:  {type: dip, duration: 1.4, depth: 0.85}
+
+# --- Camera language -----------------------------------------------------------
+# zoom: [start, end] multiplier; pan: [[x0, y0], [x1, y1]] in frame fractions.
+camera:
+  easing: ease_in_out_sine
+  parallax: 0.35               # backdrop moves this much relative to product
+  reveal:  {zoom: [1.07, 1.00], pan: [[0.0, 0.015], [0.0, 0.0]]}
+  hero:    {zoom: [1.08, 1.00], pan: [[0.0, 0.010], [0.0, 0.0]], hold: 1.6}
+  wide_moves:                  # cycled in order for full-product angles
+    - {name: push_in,     zoom: [1.00, 1.06], pan: [[0.0, 0.0], [0.0, -0.01]]}
+    - {name: drift_left,  zoom: [1.04, 1.06], pan: [[0.025, 0.0], [-0.025, 0.0]]}
+    - {name: pull_back,   zoom: [1.07, 1.01], pan: [[0.0, -0.01], [0.0, 0.0]]}
+    - {name: drift_right, zoom: [1.04, 1.06], pan: [[-0.025, 0.0], [0.025, 0.0]]}
+  close_moves:                 # cycled in order for detail shots
+    - {name: macro_push,  zoom: [1.00, 1.10], pan: [[0.0, 0.0], [0.0, 0.0]]}
+    - {name: macro_slide, zoom: [1.06, 1.08], pan: [[0.0, 0.03], [0.0, -0.03]]}
+    - {name: macro_pull,  zoom: [1.10, 1.02], pan: [[0.02, 0.0], [-0.01, 0.0]]}
+
+# --- Framing ---------------------------------------------------------------------
+framing:
+  safe_top: 0.10               # keep product clear of Reels/TikTok UI overlays
+  safe_bottom: 0.20
+  product_height: 0.74         # product height as fraction of the safe area
+  product_max_width: 0.86
+  hero_product_height: 0.70    # slightly more air around the final hero shot
+  detail_fill: 0.78            # detail region width as fraction of frame width
+  detail_photo_zoom: 1.15      # extra punch-in on dedicated close-up photos
+  max_upscale: 1.45            # never enlarge source pixels more than this
+  min_detail_gain: 1.8         # a "detail" must be at least this much closer
+
+# --- Look ------------------------------------------------------------------------
+look:
+  backdrop:
+    mode: auto                 # auto | dark | light
+    dark:  {center: 0.155, edge: 0.030, spot: 0.060}
+    light: {center: 0.930, edge: 0.760, spot: 0.030}
+    tint: 0.22                 # how much the product hue tints the backdrop
+    max_chroma: 0.10           # cap on backdrop colour (keeps the studio neutral)
+    light_below: 0.010         # auto: only near-black products get the light sweep
+  normalize:
+    white_balance: 0.6         # neutralise colour casts (0 = off)
+    exposure_match: 0.7        # match brightness across photos (0 = off)
+    max_ev: 0.6
+  grade:
+    contrast: 1.10
+    pivot: 0.42
+    black_lift: 0.012
+    highlight_rolloff: 0.90
+    saturation: 0.95
+    warmth: 0.015              # + warm highlights / cool shadows
+  shadow: {opacity: 0.55, blur: 0.022, offset: 0.012}
+  detail_relight: 0.78         # darken walls/surroundings in close-ups (dark studio)
+  vignette: 0.24
+  grain: 0.009
+  rack_focus: {blur: 16, duration: 2.4}
+  light_sweep:
+    intensity: 0.20
+    width: 0.10
+    angle: 24                  # degrees from vertical
+    reveal: [1.4, 3.6]         # seconds within the opening shot
+    hero: [1.0, 3.4]           # seconds within the closing shot
+
+# --- Music direction -----------------------------------------------------------------
+music:
+  moods: [cinematic, ambient, minimal, elegant, luxury, calm]
+  generative:
+    style: ambient_pad
+    keys: [D, Eb, F, A, C]     # one is chosen per product, deterministically

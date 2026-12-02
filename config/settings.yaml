@@ -1,0 +1,119 @@
+# =============================================================================
+#  Product Video Generator — central settings
+# =============================================================================
+#  This is the ONLY file you need to touch to change how the studio behaves.
+#  Ordinary video generation requires no changes at all: drop photos into
+#  input/<product-name>/ and the defaults below produce a finished video.
+#
+#  The creative design system (structure, timing, camera, transitions, look)
+#  lives in templates/<template>.yaml and is selected with `template:` below.
+# =============================================================================
+
+# Paths are relative to the project root (the folder containing config/).
+paths:
+  input: input
+  output: output
+  logs: logs
+  assets: assets
+  templates: templates
+
+# Creative template (file name in templates/, without .yaml).
+template: cinematic
+
+# -----------------------------------------------------------------------------
+# Delivery format — Instagram Reels / TikTok
+# -----------------------------------------------------------------------------
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  duration: 30.0            # seconds (total, including any branding intro/outro)
+  encoder:
+    crf: 17                 # lower = higher quality / bigger file (14-20 sensible)
+    preset: slow            # x264 preset; "medium" renders faster
+    max_bitrate: 12M        # cap keeps files platform friendly
+    audio_bitrate: 192k
+
+# -----------------------------------------------------------------------------
+# Photo analysis
+# -----------------------------------------------------------------------------
+analysis:
+  formats: [jpg, jpeg, png, webp]
+  segmentation: auto         # auto | rembg | classic | none
+  rembg_model: isnet-general-use   # fallback: u2net (downloaded automatically once)
+  min_images: 2              # fewer usable photos than this -> explained refusal
+  require_full_view: true    # at least one photo must show the whole product
+  min_short_side: 700        # px; smaller photos are rejected as too low-res
+  min_sharpness: 12.0        # Laplacian variance; below = too blurry to use
+  duplicate_distance: 5      # perceptual-hash distance treated as duplicate
+  max_images: 12             # extra photos beyond this are ignored (best kept)
+
+# -----------------------------------------------------------------------------
+# Music & audio
+# -----------------------------------------------------------------------------
+music:
+  # auto       -> use a licensed track from the library if one is eligible,
+  #               otherwise compose an original generative score
+  # library    -> library only (no music if none eligible)
+  # generative -> always compose an original score
+  # none       -> silent video
+  mode: auto
+  library: assets/music/library.yaml
+  loudness_lufs: -15.0       # integrated loudness target for social platforms
+  true_peak_db: -1.5
+  fade_in: 0.8
+  fade_out: 2.5
+
+# -----------------------------------------------------------------------------
+# Branding — disabled for now. Everything brand-related lives here and only here.
+# -----------------------------------------------------------------------------
+branding:
+  enabled: false
+  logo: null                 # e.g. assets/branding/logo.png (transparent PNG)
+  colors:
+    primary: null            # e.g. "#1D1D1F"
+    accent: null             # e.g. "#C8A96A"
+    backdrop: null           # force studio backdrop colour, e.g. "#141416"
+  fonts:
+    primary: null            # e.g. assets/fonts/Inter-Medium.ttf
+  website: null              # e.g. "example.com"
+  social_handles:
+    instagram: null          # e.g. "@yourbrand"
+    tiktok: null
+  intro:
+    clip: null               # e.g. assets/branding/intro.mp4 (prepended)
+  outro:
+    clip: null               # e.g. assets/branding/outro.mp4 (appended)
+    end_card:
+      enabled: false         # logo / website / handles fade in at the very end
+      duration: 2.5
+      show_logo: true
+      show_website: true
+      show_handles: true
+      text_color: "#F5F5F7"
+
+# -----------------------------------------------------------------------------
+# Folder monitoring
+# -----------------------------------------------------------------------------
+watch:
+  poll_seconds: 5            # how often the input folder is scanned
+  settle_seconds: 10         # folder must be unchanged this long before rendering
+  rerender_on_change: true   # re-render when photos in a finished folder change
+
+# -----------------------------------------------------------------------------
+# Quality control (run on every video before it is published to output/)
+# -----------------------------------------------------------------------------
+qc:
+  duration_tolerance: 1.5    # seconds either side of video.duration
+  max_black_head: 0.7        # allowed black at the very start (fade in)
+  max_black_tail: 1.8        # allowed black at the very end (fade out)
+  min_frame_detail: 0.004    # frames flatter than this (std dev) = empty frame
+  audio_min_peak_db: -30.0   # quieter than this = silent / broken audio
+
+# -----------------------------------------------------------------------------
+# Rendering engine
+# -----------------------------------------------------------------------------
+render:
+  workers: auto              # parallel frame renderers ("auto" = CPU count)
+  keep_work_files: false     # keep intermediate files for debugging
+  write_storyboard: true     # storyboard.jpg contact sheet next to the video
