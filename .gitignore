@@ -1,0 +1,51 @@
+# --- Studio data (never committed) ------------------------------------------
+input/*
+!input/.gitkeep
+!input/README.txt
+output/*
+!output/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Media you add yourself (licences are yours to keep track of)
+assets/music/*
+!assets/music/README.md
+!assets/music/library.yaml
+assets/fonts/*
+!assets/fonts/.gitkeep
+assets/branding/*
+!assets/branding/.gitkeep
+
+# Generated / large files anywhere
+*.mp4
+*.mov
+*.m4v
+*.wav
+*.mp3
+*.m4a
+*.onnx
+.work/
+_rejected/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets / local config
+.env
+*.env
+.claude/settings.local.json
+config/*.local.yaml
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

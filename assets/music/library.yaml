@@ -1,0 +1,24 @@
+# =============================================================================
+#  Licensed music library
+# =============================================================================
+#  Put audio files in this folder (assets/music/) and declare each one below.
+#  A track is ONLY used if it is declared here with `commercial_use: true` and
+#  a `license` — undeclared files are ignored. This keeps every video legally
+#  safe for Instagram Reels and TikTok.
+#
+#  When no eligible track exists, the studio composes an original generative
+#  score instead (see config/settings.yaml -> music.mode).
+#
+#  Example entry:
+#
+#  - file: calm-horizon.mp3
+#    title: Calm Horizon
+#    artist: Example Artist
+#    license: "Artlist Social license, ID 12345"   # or Epidemic Sound, etc.
+#    license_url: https://artlist.io/license
+#    commercial_use: true          # you confirm the licence covers commercial social use
+#    moods: [cinematic, ambient, elegant]
+#    start: 12.0                   # optional: start offset in seconds
+#    preferred: false              # optional: always pick this track first
+# =============================================================================
+tracks: []
