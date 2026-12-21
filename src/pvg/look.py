@@ -113,9 +113,26 @@ def choose_backdrop_mode(look: dict, product_lum: float) -> str:
     mode = look.get("backdrop", {}).get("mode", "auto")
     if mode in ("dark", "light"):
         return mode
-    # Very dark (black) products read better on a light sweep; everything else
-    # gets the signature dark studio with a soft key light behind it.
-    return "light" if product_lum < float(look.get("backdrop", {}).get("light_below", 0.010)) else "dark"
+    # Contrast rule (how outerwear is shot for e-commerce): dark and mid-tone
+    # products go on a light seamless sweep so the silhouette reads; only
+    # genuinely light products get the dark studio.
+    return "light" if product_lum < float(look.get("backdrop", {}).get("light_below", 0.18)) else "dark"
+
+
+def mode_look(look: dict, mode: str) -> dict:
+    """The look with the per-backdrop overrides (look.modes.<mode>) merged in."""
+    def merge(a, b):
+        out = dict(a)
+        for k, v in b.items():
+            out[k] = merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+        return out
+    return merge(look, (look.get("modes") or {}).get(mode, {}) or {})
+
+
+def backdrop_tone(backdrop: np.ndarray) -> np.ndarray:
+    """Representative paper colour (centre of the sweep), shape (3,)."""
+    h, w = backdrop.shape[:2]
+    return backdrop[int(h * 0.40):int(h * 0.55), int(w * 0.4):int(w * 0.6)].reshape(-1, 3).mean(0)
 
 
 def product_hue(rgb: np.ndarray, mask: np.ndarray | None) -> tuple[float, float]:
@@ -144,6 +161,11 @@ def make_backdrop(w: int, h: int, mode: str, look: dict, hue_sat: tuple[float, f
     if override_hex:
         tint_rgb = np.array(hex_to_rgb(override_hex), np.float32)
         tint_rgb = tint_rgb / max(luminance(tint_rgb[None])[0], 1e-3)
+        col = base[..., None] * tint_rgb[None, None, :]
+    elif p.get("color"):
+        # a fixed paper colour (e.g. warm off-white), independent of the product
+        tint_rgb = np.array(hex_to_rgb(p["color"]), np.float32)
+        tint_rgb = tint_rgb / max(float(luminance(tint_rgb[None])[0]), 1e-3)
         col = base[..., None] * tint_rgb[None, None, :]
     else:
         hue, sat = hue_sat

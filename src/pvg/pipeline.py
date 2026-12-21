@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import __version__, branding
+from . import __version__, branding, look
 from .analysis import InsufficientPhotos, analyse_folder, list_photos
 from .audio import music
 from .config import Config
@@ -61,7 +61,8 @@ def _storyboard_sheet(snaps: dict, board, path: Path) -> None:
     tw, th = 270, 480
     cols = min(len(keys), 5)
     rows = (len(keys) + cols - 1) // cols
-    sheet = Image.new("RGB", (cols * tw + (cols + 1) * 12, rows * th + (rows + 1) * 12), (24, 24, 26))
+    sheet = Image.new("RGB", (cols * tw + (cols + 1) * 12, rows * th + (rows + 1) * 12),
+                      (236, 234, 230) if getattr(board, "backdrop", "dark") == "light" else (24, 24, 26))
     for n, k in enumerate(keys):
         im = snaps[k].resize((tw, th), Image.LANCZOS)
         sheet.paste(im, (12 + (n % cols) * (tw + 12), 12 + (n // cols) * (th + 12)))
@@ -126,8 +127,10 @@ def process_product(folder: Path, cfg: Config, force: bool = False) -> dict:
             snaps = {f"shot{s.index}": (s.cut_in + s.cut_out) / 2 for s in board.shots}
             hero = board.shots[-1]
             snaps["poster"] = max(hero.cut_in + 0.5, film_d - hero.effects.get("fade_out", 1.5) - 0.4)
+            hero_info = next(p.info for p in prepared if p.info.name == board.hero)
+            studio_mode = look.choose_backdrop_mode(cfg.tpl.get("look"), hero_info.product_lum)
             stats = render_video(cfg, board, prepared, seed, work / "video.mp4",
-                                 end_card=branding.end_card(cfg), snapshot_times=snaps)
+                                 end_card=branding.end_card(cfg, studio_mode), snapshot_times=snaps)
             report["storyboard"]["backdrop"] = board.backdrop
             shots_snap = stats.pop("snapshots", {})
             report["render"] = {k: v for k, v in stats.items() if k not in ("flat_frames", "dark_frames")}

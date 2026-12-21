@@ -12,7 +12,7 @@ description: >
 
 # --- Video structure ---------------------------------------------------------
 structure:
-  opening:                     # 0 - ~5 s : reveal from darkness
+  opening:                     # 0 - ~5 s : reveal of the front view
     duration: 5.0
   closing:                     # last ~6 s : hero shot, clean ending
     duration: 6.0
@@ -23,6 +23,8 @@ structure:
     max_shot: 4.5              # never linger longer than this
     max_details_per_photo: 1
     max_details_total: 4
+    order: turn                # turn = front -> side -> back, then details | alternate
+    turn_views: 2              # how many extra angles form the turn
 
 # --- Transitions ---------------------------------------------------------------
 transitions:
@@ -67,11 +69,14 @@ framing:
 look:
   backdrop:
     mode: auto                 # auto | dark | light
+    # auto = contrast rule: dark and mid-tone products (navy, olive, black,
+    # charcoal outerwear...) go on the light sweep so the silhouette reads;
+    # light products (white, cream, pastel) go on the dark studio.
+    light_below: 0.18          # product median luminance (linear) below this -> light
+    light: {center: 0.905, edge: 0.745, spot: 0.035, color: "#ECE8E1"}   # warm off-white paper
     dark:  {center: 0.155, edge: 0.030, spot: 0.060}
-    light: {center: 0.930, edge: 0.760, spot: 0.030}
-    tint: 0.22                 # how much the product hue tints the backdrop
+    tint: 0.22                 # dark studio only: how much the product hue tints it
     max_chroma: 0.10           # cap on backdrop colour (keeps the studio neutral)
-    light_below: 0.010         # auto: only near-black products get the light sweep
   normalize:
     white_balance: 0.6         # neutralise colour casts (0 = off)
     exposure_match: 0.7        # match brightness across photos (0 = off)
@@ -84,7 +89,8 @@ look:
     saturation: 0.95
     warmth: 0.015              # + warm highlights / cool shadows
   shadow: {opacity: 0.55, blur: 0.022, offset: 0.012}
-  detail_relight: 0.78         # darken walls/surroundings in close-ups (dark studio)
+  detail_relight: 0.78         # pull walls/surroundings in close-ups to the studio tone
+  remove_stand: true           # hide the display-stand pole below the garment
   vignette: 0.24
   grain: 0.009
   rack_focus: {blur: 16, duration: 2.4}
@@ -94,6 +100,16 @@ look:
     angle: 24                  # degrees from vertical
     reveal: [1.4, 3.6]         # seconds within the opening shot
     hero: [1.0, 3.4]           # seconds within the closing shot
+
+  # Per-studio adjustments, merged over the values above.
+  modes:
+    light:
+      vignette: 0.09           # a heavy vignette turns white paper grey/dirty
+      shadow: {opacity: 0.34, blur: 0.030, offset: 0.016}   # soft contact shadow
+      detail_relight: 0.85
+      grain: 0.006
+      light_sweep: {intensity: 0.16}
+    dark: {}
 
 # --- Music direction -----------------------------------------------------------------
 music:

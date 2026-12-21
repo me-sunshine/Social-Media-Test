@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 from . import look
 from .config import Config
@@ -133,6 +133,60 @@ def _box_mean(a: np.ndarray, k: int) -> np.ndarray:
     return s / (k * k)
 
 
+def _main_body_rows(body: np.ndarray, row_w: np.ndarray, gap: int) -> np.ndarray:
+    """Rows of the largest contiguous run of 'wide' rows.
+
+    A stand is pole (thin rows) + base (wide rows again); the base must not
+    extend the product's box, so keep only the biggest run, bridging gaps of
+    up to `gap` thin rows (seams, belts)."""
+    idx = np.where(body)[0]
+    if len(idx) == 0:
+        return np.arange(len(body))
+    runs, start = [], idx[0]
+    for a, b in zip(idx, idx[1:]):
+        if b - a > gap:
+            runs.append((start, a))
+            start = b
+    runs.append((start, idx[-1]))
+    best = max(runs, key=lambda r: row_w[r[0]:r[1] + 1].sum())
+    return np.arange(best[0], best[1] + 1)
+
+
+def _remove_stand(alpha: np.ndarray, bbox: tuple) -> np.ndarray:
+    """Hide the display stand's pole below/inside the garment's hem (ghost-mannequin look).
+
+    In the lower part of the product, and everywhere below it, any horizontal
+    run of matte narrower than ~2.5% of the product width is a pole, not
+    garment (cuffs and hems are far wider), so it is removed. Below the box
+    (stand base) everything goes.
+    """
+    h, w = alpha.shape
+    x0, y0, x1, y1 = (int(v) for v in bbox)
+    if x1 <= x0 or y1 <= y0:
+        return alpha
+    min_run = max(4, int((x1 - x0) * 0.045))
+    cx0, cx1 = x0 + (x1 - x0) * 0.30, x0 + (x1 - x0) * 0.70
+    top = int(y0 + (y1 - y0) * 0.70)
+    hard = alpha[top:] > 0.5
+    keep = np.ones_like(hard)
+    for r in range(hard.shape[0]):
+        row = hard[r]
+        if not row.any():
+            continue
+        d = np.diff(np.concatenate(([0], row.view(np.int8), [0])))
+        starts, ends = np.where(d == 1)[0], np.where(d == -1)[0]
+        for a, b in zip(starts, ends):
+            if b - a < min_run and cx0 <= (a + b) / 2 <= cx1:
+                keep[r, max(0, a - 2):b + 2] = False
+    keep[max(0, y1 - top):] = False
+    # soften the cut so no hard edge appears where the pole met the garment
+    k = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
+                   .filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255.0
+    out = alpha.copy()
+    out[top:] *= k
+    return out
+
+
 def _find_regions(rgb: np.ndarray, mask: np.ndarray, bbox_h: float, max_n: int = 4,
                   y_range: tuple | None = None) -> list[tuple]:
     """Interesting detail windows: edges + colour accents, on product material."""
@@ -224,7 +278,7 @@ def analyse_photo(path: Path, cfg: Config) -> tuple[PhotoInfo, Image.Image, np.n
             # product: keep rows that are a meaningful fraction of the widest row.
             row_w = hard.sum(axis=1)
             body = row_w > max(row_w.max() * 0.12, 3)
-            rows = np.where(body)[0]
+            rows = _main_body_rows(body, row_w, gap=max(2, int(sh * 0.012)))
             ys_b = rows
             xs_b = np.where(hard[rows].any(axis=0))[0]
             sx, sy = w / sw, h / sh
@@ -395,6 +449,8 @@ def analyse_folder(folder: Path, cfg: Config) -> tuple[list[PhotoInfo], list[Pre
         alpha = None
         if mask is not None and i.mask_ok:
             rgb, alpha = refine_alpha(rgb, mask)
+            if i.kind == "full" and tl.get("remove_stand", True):
+                alpha = _remove_stand(alpha, i.bbox)
         elif mask is not None:
             alpha = mask.astype(np.float32)
         prepared.append(Prepared(info=i, rgb=rgb, alpha=alpha))

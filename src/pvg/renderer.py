@@ -85,7 +85,8 @@ def _border_connected(m: np.ndarray, thr: float = 0.35) -> np.ndarray:
     return m * keep_full
 
 
-def build_plate(prep: Prepared, shot: Shot, look_cfg: dict, backdrop_mode: str = "dark") -> Plate:
+def build_plate(prep: Prepared, shot: Shot, look_cfg: dict, backdrop_mode: str = "dark",
+                paper: np.ndarray | None = None) -> Plate:
     """Pre-scale the source so per-frame resampling stays close to 1:1 (no aliasing)."""
     zmax = max(shot.move["zoom"])
     h, w = prep.rgb.shape[:2]
@@ -97,9 +98,11 @@ def build_plate(prep: Prepared, shot: Shot, look_cfg: dict, backdrop_mode: str =
     else:
         rgb_out = rgb
         relight = float(look_cfg.get("detail_relight", 0))
-        if shot.role == "detail" and relight > 0 and backdrop_mode == "dark":
-            # Relight close-ups to match the dark studio: surroundings (outside
-            # the product matte) and bright neutral walls fall off into shadow.
+        if shot.role == "detail" and relight > 0:
+            # Relight close-ups to match the studio: surroundings (outside the
+            # product matte) and bright neutral walls are pulled towards the
+            # studio tone - into shadow on the dark set, onto clean paper on
+            # the light set.
             # detect surfaces on a smoothed copy so textured floors/walls (wood
             # grain, plaster) are keyed as one even region, not in patches
             sm = np.asarray(_to_img(rgb).resize((max(2, w // 8), max(2, h // 8)), Image.BOX)
@@ -119,7 +122,9 @@ def build_plate(prep: Prepared, shot: Shot, look_cfg: dict, backdrop_mode: str =
             k = int(max(w, h) * 0.006) | 1
             soft_img = _to_img(bgness).filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.GaussianBlur(k * 0.6))
             soft = np.asarray(soft_img, np.float32) / 255.0
-            rgb_out = rgb * (1 - relight * soft)[..., None]
+            target = np.zeros(3, np.float32) if (backdrop_mode == "dark" or paper is None) else paper
+            k3 = (relight * soft)[..., None]
+            rgb_out = rgb * (1 - k3) + target[None, None, :] * k3
         a_img = None
     img = _to_img(rgb_out)
     if kp < 0.999:
@@ -152,11 +157,17 @@ class RenderState:
         override = cfg.get("branding.colors.backdrop") if cfg.get("branding.enabled") else None
         mode = look.choose_backdrop_mode(self.look, hero.info.product_lum)
         board.backdrop = mode
-        self.plates = [build_plate(by_name[s.photo], s, self.look, mode) for s in self.shots]
+        self.look = look.mode_look(self.look, mode)
         pad = 0.08
         bw, bh = int(self.W * (1 + 2 * pad)), int(self.H * (1 + 2 * pad))
         spot = (bw / 2, self.H * pad + self.shots[0].anchor_out[1] * 0.92)
         self.backdrop = look.make_backdrop(bw, bh, mode, self.look, hero.info.hue_sat, spot, override)
+        # colour that fades and dips go to: black in the dark studio, the
+        # paper tone in the light studio (no dirty grey dips on a white set)
+        self.fade_rgb = (np.zeros(3, np.float32) if mode == "dark"
+                         else look.backdrop_tone(self.backdrop).astype(np.float32))
+        self.plates = [build_plate(by_name[s.photo], s, self.look, mode, self.fade_rgb)
+                       for s in self.shots]
         self.pad_px = (int(self.W * pad), int(self.H * pad))
         self.vignette = look.make_vignette(self.W, self.H, float(self.look.get("vignette", 0)))
         self.grain = look.make_grain_bank(self.W, self.H, 10, seed)
@@ -293,13 +304,15 @@ def render_frame(st: RenderState, fi: int) -> np.ndarray:
             B = look.blur(B, r * 0.6 * (1 - w))
         out = A * (1 - w) + B * w
         if tr["type"] == "dip":
-            out = out * (1 - float(tr.get("depth", 0.8)) * math.sin(math.pi * w))
+            k = float(tr.get("depth", 0.8)) * math.sin(math.pi * w)
+            out = out * (1 - k) + st.fade_rgb * k
 
     # global fades
     first, last = st.shots[0], st.shots[-1]
     fin = first.effects.get("fade_in", 0)
     if fin and t < fin:
-        out = out * ease("ease_in_out_sine", t / fin) ** 1.3
+        k = ease("ease_in_out_sine", t / fin) ** 1.3
+        out = out * k + st.fade_rgb * (1 - k)
     # optional branded end card over the last seconds
     if st.end_card is not None and t > T - st.end_card_dur:
         u = smoothstep((t - (T - st.end_card_dur)) / 0.9)
@@ -310,7 +323,8 @@ def render_frame(st: RenderState, fi: int) -> np.ndarray:
     else:
         fout = last.effects.get("fade_out", 0)
         if fout and t > T - fout:
-            out = out * ease("ease_in_out_sine", (T - t) / fout)
+            k = ease("ease_in_out_sine", (T - t) / fout)
+            out = out * k + st.fade_rgb * (1 - k)
 
     return look.finish_frame(out, st.vignette, st.grain[(fi * 7 + st.seed) % len(st.grain)],
                              st.grain_amt, st.dither)

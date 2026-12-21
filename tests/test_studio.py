@@ -212,3 +212,19 @@ def test_branding_end_card_and_intro(project):
     assert abs(res["storyboard"]["duration"] - 16.0) < 0.05     # 18s total - 2s intro
     qc = {c["check"]: c for c in res["qc"]}
     assert qc["duration"]["ok"] and qc["audio"]["ok"]
+
+
+def test_contrast_backdrop_and_stand_removal():
+    from pvg import look
+    from pvg.analysis import _remove_stand
+    tpl = load_config().tpl.get("look")
+    assert look.choose_backdrop_mode(tpl, 0.04) == "light"     # olive / navy / black
+    assert look.choose_backdrop_mode(tpl, 0.60) == "dark"      # white / cream
+    assert look.mode_look(tpl, "light")["vignette"] < tpl["vignette"]
+    # garment block with a thin central pole underneath
+    a = np.zeros((400, 300), np.float32)
+    a[40:300, 60:240] = 1
+    a[300:400, 146:154] = 1
+    out = _remove_stand(a, (60, 40, 240, 300))
+    assert out[350:, 140:160].max() < 0.05
+    assert out[100:250, 80:220].min() > 0.99

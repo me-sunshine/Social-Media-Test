@@ -45,8 +45,9 @@ the strength of their focal feature, so the best ones fill the template's detail
 
 **Close-ups and colour.** White balance is only taken from a near-neutral background; a
 coloured "background" in a close-up is the product itself and is never neutralised. When
-the matte is small, exposure is measured on the whole frame. In the dark studio, close-ups are
-relit by darkening only bright, neutral surfaces connected to the frame edge (walls, floors),
+the matte is small, exposure is measured on the whole frame. Close-ups are relit towards the
+studio tone (into shadow on the dark set, onto the paper colour on the light set), touching
+only bright, neutral surfaces connected to the frame edge (walls, floors),
 detected on a smoothed copy so textures key evenly. Enclosed bright features (labels, zip
 teeth, metal) are untouched.
 
@@ -56,6 +57,18 @@ valid if it lies on the product (≥85 % matte) and is mostly product material (
 A mild preference for the middle of the product favours pockets and logos over hems.
 Non-maximum suppression gives the top four candidates. A macro shot is used only if it
 is at least `min_detail_gain` closer than the wide shot without exceeding `max_upscale`.
+
+**Studio choice.** `look.backdrop.mode: auto` applies a contrast rule: if the hero's median
+product luminance (linear) is below `light_below` (0.18, roughly mid-grey) the product goes
+on the light sweep (warm off-white `#ECE8E1`), otherwise on the dark studio. This follows
+common apparel e-commerce practice: dark garments disappear into dark sets, so they are
+shot on light grey / off-white. Per-studio overrides in `look.modes` soften the vignette,
+shadow and grain on the light set, and fades and dips go to the paper colour, not black.
+
+**Stand removal.** For full views, the product box ignores thin rows and keeps only the
+largest contiguous body of the matte (so a stand's base does not extend it). Below 70 % of
+the box height, narrow runs (< 4.5 % of product width) near the centre line are the pole
+and are removed from the matte, and everything below the box is cleared.
 
 **Compositing.** Mattes are choked slightly and edge colours decontaminated (interior
 colour propagated outwards) to remove the old background's fringe. The product layer is

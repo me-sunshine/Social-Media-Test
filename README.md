@@ -224,13 +224,19 @@ Only one watcher can run at a time (`logs/watch.lock`).
    white-balances, matches exposure across photos, and applies the shared colour grade.
    If the set is too weak (too few usable photos, all blurry or low-res, no full-product
    view) it stops with an explanation instead of producing a poor video.
-3. **Planner** (`planner.py`). Applies the template: the hero opens and closes; the other
-   angles fill the main section, each followed by a detail; transition types depend on
+3. **Planner** (`planner.py`). Applies the template: the hero (front) opens and closes.
+   With `structure.main.order: turn` (default) the other angles follow straight after the
+   front, as a slow turn around the product (front → side → back, the ghost-mannequin /
+   360° convention used for outerwear), then the close-ups, with any remaining angle woven
+   between them (`alternate` interleaves angle, detail, angle…). Transition types depend on
    the cut (wide→close soft focus, close→wide dissolve, a dip into the finale). Timing is
    built from cut points so sections land on the template's 5 s / 24 s marks. The plan is
    deterministic: the same photos always give the same video.
 4. **Renderer** (`renderer.py`, `look.py`). Each frame is composed in floating point:
-   a seamless studio backdrop tinted to the product, a soft shadow, the isolated product
+   a seamless studio backdrop chosen to **contrast** with the product (dark and mid-tone
+   products such as olive, navy or black outerwear go on a warm off-white sweep; light
+   products go on a dark graphite studio), a soft shadow, the isolated product (display
+   stand pole hidden, for a floating ghost-mannequin look)
    with an eased camera move (and backdrop parallax), light sweep, rack focus, transition,
    fades, vignette, film grain and dither. Frames are rendered on all CPU cores and piped
    straight into FFmpeg (x264, `-tune film`, AQ for clean gradients, BT.709).
@@ -282,13 +288,13 @@ consistent. The planner adapts it to the photos but never invents a new style.
 | `transitions` | Fade-in/out lengths and the transition used for each kind of cut (`dissolve`, `soft_focus`, `dip`) |
 | `camera` | Easing curve, parallax amount, reveal/hero moves, and the cycle of moves for angles and details (`zoom: [start, end]`, `pan` in frame fractions) |
 | `framing` | Reels/TikTok UI safe zones, product size, detail zoom, maximum upscale (sharpness guard) |
-| `look` | Backdrop (dark/light/auto, tint, spotlight), photo normalisation, colour grade (contrast, saturation, warmth), shadow, vignette, grain, rack focus, light sweeps |
+| `look` | Backdrop (`auto` contrast rule / `dark` / `light`, paper colour, tint, spotlight), per-studio overrides (`look.modes.light` / `.dark`: vignette, shadow, grain…), stand removal, photo normalisation, colour grade (contrast, saturation, warmth), shadow, vignette, grain, rack focus, light sweeps |
 | `music` | Moods used to pick library tracks; keys used by the generative score |
 
 **To modify the style:** edit values (for example `camera.wide_moves`, or
 `look.grade.contrast`), then `pvg render <product> --force` to preview. **To create
-a variant:** copy the file (e.g. `templates/bright.yaml`, with `look.backdrop.mode:
-light`) and set `template: bright` in settings. Keep moves subtle: zoom ranges of
+a variant:** copy the file (e.g. `templates/noir.yaml`, with `look.backdrop.mode:
+dark`) and set `template: bright` in settings. Keep moves subtle: zoom ranges of
 about 5–10 % and pans of 2–3 % of the frame are what makes it feel premium.
 
 ## 10. Music

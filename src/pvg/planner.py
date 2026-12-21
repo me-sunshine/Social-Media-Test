@@ -106,16 +106,31 @@ def plan(prepared: list[Prepared], cfg: Config, seed: int, total: float | None =
                 return r, k, a_src, a_out
         return None
 
-    # ---- assemble main sequence: [best close] + (wide, its close)*
+    # ---- assemble main sequence
+    #   order "alternate": [best close] + (wide, its close)*
+    #   order "turn":      the other angles first, as a slow turn around the
+    #                      product (front -> side -> back, the e-commerce
+    #                      ghost-mannequin / 360 convention), then the details
+    #                      with any remaining angles woven between them.
     seq: list[tuple] = []          # (role, info, extra)
     used_macros = set()
-    if details:
-        seq.append(("detail", details[0], None))
+    order = st["main"].get("order", "alternate")
+    others = full[1:]
+    pending_details = list(details)
+    if order == "turn":
+        n_turn = int(st["main"].get("turn_views", 2))
+        for w in others[:n_turn]:
+            seq.append(("wide", w, None))
+        others = others[n_turn:]
+    if pending_details:
+        seq.append(("detail", pending_details.pop(0), None))
     elif (m := macro_for(hero)):
         seq.append(("macro", hero, m))
         used_macros.add(hero.name)
-    pending_details = details[1:]
-    for w in full[1:]:
+    if order == "turn" and pending_details:
+        # two close-ups in a row read as one continuous "closer look"
+        seq.append(("detail", pending_details.pop(0), None))
+    for w in others:
         seq.append(("wide", w, None))
         if pending_details:
             seq.append(("detail", pending_details.pop(0), None))

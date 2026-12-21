@@ -29,7 +29,7 @@ def _font(cfg: Config, size: int) -> ImageFont.ImageFont:
         return ImageFont.load_default()
 
 
-def end_card(cfg: Config) -> Image.Image | None:
+def end_card(cfg: Config, backdrop_mode: str = "dark") -> Image.Image | None:
     if not cfg.get("branding.enabled") or not cfg.get("branding.outro.end_card.enabled"):
         return None
     W, H = cfg.get("video.width"), cfg.get("video.height")
@@ -48,7 +48,9 @@ def end_card(cfg: Config) -> Image.Image | None:
             y += logo.height / 2 + H * 0.04
         else:
             LOG.warning("branding.logo %s not found; end card without logo", logo_path)
-    col = tuple(int(c * 255) for c in hex_to_rgb(str(ec.get("text_color", "#F5F5F7"))))
+    # text colour: explicit, else contrasting with the studio (dark ink on the light set)
+    default_col = "#1D1D1F" if backdrop_mode == "light" else "#F5F5F7"
+    col = tuple(int(c * 255) for c in hex_to_rgb(str(ec.get("text_color") or default_col)))
     lines = []
     if ec.get("show_website", True) and cfg.get("branding.website"):
         lines.append((str(cfg.get("branding.website")), 44))

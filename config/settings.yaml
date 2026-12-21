@@ -90,7 +90,7 @@ branding:
       show_logo: true
       show_website: true
       show_handles: true
-      text_color: "#F5F5F7"
+      text_color: ""              # empty = automatic (dark ink on the light studio, light on dark)
 
 # -----------------------------------------------------------------------------
 # Folder monitoring
